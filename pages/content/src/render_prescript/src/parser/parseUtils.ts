@@ -204,15 +204,28 @@ export const extractJSONParameterValues = (content: string): Map<string, string>
  * Unescape JSON string with full support for all escape sequences
  */
 export const unescapeJSONString = (str: string): string => {
-  return str
-    .replace(/\\n/g, '\n')
-    .replace(/\\t/g, '\t')
-    .replace(/\\r/g, '\r')
-    .replace(/\\"/g, '"')
-    .replace(/\\\\/g, '\\')
-    .replace(/\\b/g, '\b')
-    .replace(/\\f/g, '\f')
-    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return str.replace(/\\(["\\\/bfnrt]|u[0-9a-fA-F]{4})/g, (_, esc: string) => {
+    switch (esc) {
+      case '"':
+        return '"';
+      case '\\':
+        return '\\';
+      case '/':
+        return '/';
+      case 'b':
+        return '\b';
+      case 'f':
+        return '\f';
+      case 'n':
+        return '\n';
+      case 'r':
+        return '\r';
+      case 't':
+        return '\t';
+      default:
+        return String.fromCharCode(parseInt(esc.slice(1), 16));
+    }
+  });
 };
 
 /**
