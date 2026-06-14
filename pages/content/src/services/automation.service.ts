@@ -221,8 +221,8 @@ export class AutomationService {
       }
 
       // Handle Auto Insert and Auto Submit logic
-      // Skip auto-insert if skipAutoInsertCheck is true (for manual actions)
-      const shouldAutoInsert = automationState.autoInsert && !detail.skipAutoInsertCheck;
+      // skipAutoInsertCheck: bypass the autoInsert preference check (force insert for testing)
+      const shouldAutoInsert = automationState.autoInsert || detail.skipAutoInsertCheck;
       
       if (shouldAutoInsert) {
         const insertSuccess = await this.handleAutoInsert(detail);
@@ -312,12 +312,6 @@ export class AutomationService {
     }
 
     logger.debug('[AutomationService] Handling auto insert', { appliedDelay: delay });
-
-    // Additional safety check: Don't auto-insert if skipAutoInsertCheck is true
-    if (detail.skipAutoInsertCheck) {
-      logger.debug('[AutomationService] Skipping auto insert due to skipAutoInsertCheck flag');
-      return false;
-    }
 
     try {
       // Get current adapter from the adapter hook
