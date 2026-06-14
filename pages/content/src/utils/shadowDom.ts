@@ -409,7 +409,7 @@ export const injectTailwindToShadowDom = async (shadowRoot: ShadowRoot): Promise
     try {
       const sheet = new CSSStyleSheet();
       await sheet.replace(cssText);
-      shadowRoot.adoptedStyleSheets = [sheet];
+      shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, sheet];
       logMessage('Successfully injected Tailwind CSS using Constructable Stylesheets');
     } catch (constructableError) {
       // 3. Fallback to style element for Firefox and older browsers
