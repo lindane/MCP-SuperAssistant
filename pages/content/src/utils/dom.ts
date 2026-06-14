@@ -47,19 +47,13 @@ export function waitForElement(
 ): Promise<HTMLElement | null> {
   logger.debug(`Waiting for selector: "${selector}" with timeout ${timeout}ms.`);
   return new Promise((resolve) => {
-    const startTime = Date.now();
-    const observer = new MutationObserver((mutationsList, obs) => {
+    const observer = new MutationObserver((_mutationsList, obs) => {
       const element = root.querySelector(selector) as HTMLElement | null;
       if (element) {
+        clearTimeout(timer);
         obs.disconnect();
         logger.debug(`Element "${selector}" found.`);
         resolve(element);
-        return;
-      }
-      if (Date.now() - startTime > timeout) {
-        obs.disconnect();
-        logger.warn(`Timeout waiting for element "${selector}".`);
-        resolve(null);
       }
     });
 
@@ -70,6 +64,14 @@ export function waitForElement(
       resolve(existingElement);
       return;
     }
+
+    // Independent timeout timer: ensures the Promise resolves even when
+    // no DOM mutations occur during the wait period.
+    const timer = setTimeout(() => {
+      observer.disconnect();
+      logger.warn(`Timeout waiting for element "${selector}".`);
+      resolve(null);
+    }, timeout);
 
     observer.observe(root === document ? document.documentElement : root, {
       childList: true,
