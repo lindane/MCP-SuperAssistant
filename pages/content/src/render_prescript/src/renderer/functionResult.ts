@@ -382,10 +382,10 @@ export const renderFunctionResult = (block: HTMLElement, isProcessingRef: { curr
 
     // Check if it contains MCP SuperAssistant system message tags
     if (content.includes('<SYSTEM>') || content.includes('</SYSTEM>') || content.includes('<system>') || content.includes('</system>')) {
-      // Extract content between SYSTEM tags
-      const systemMatch = content;
-      if (systemMatch) {
-        const systemContent = systemMatch.trim();
+      // Extract content between SYSTEM tags (case-insensitive)
+      const systemMatch = content.match(/<SYSTEM>([\s\S]*?)<\/SYSTEM>/i);
+      if (systemMatch && systemMatch[1]) {
+        const systemContent = systemMatch[1].trim();
         renderSystemMessageBox(block, systemContent);
         return true;
       }
