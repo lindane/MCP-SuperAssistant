@@ -201,18 +201,36 @@ export const extractJSONParameterValues = (content: string): Map<string, string>
 };
 
 /**
- * Unescape JSON string with full support for all escape sequences
+ * Unescape JSON string with full support for all escape sequences.
+ * Uses a single-pass replacement to avoid ordering issues: each `\<char>`
+ * sequence is consumed exactly once, so `\\` (escaped backslash) and `\"`
+ * (escaped quote) never interfere with each other.
  */
 export const unescapeJSONString = (str: string): string => {
-  return str
-    .replace(/\\n/g, '\n')
-    .replace(/\\t/g, '\t')
-    .replace(/\\r/g, '\r')
-    .replace(/\\"/g, '"')
-    .replace(/\\\\/g, '\\')
-    .replace(/\\b/g, '\b')
-    .replace(/\\f/g, '\f')
-    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return str.replace(
+    /\\(\\|"|n|t|r|b|f|u([0-9a-fA-F]{4}))/g,
+    (_match, type: string, hex: string | undefined) => {
+      switch (type) {
+        case '\\':
+          return '\\';
+        case '"':
+          return '"';
+        case 'n':
+          return '\n';
+        case 't':
+          return '\t';
+        case 'r':
+          return '\r';
+        case 'b':
+          return '\b';
+        case 'f':
+          return '\f';
+        default:
+          // Unicode escape: type starts with 'u', hex is captured
+          return hex !== undefined ? String.fromCharCode(parseInt(hex, 16)) : _match;
+      }
+    },
+  );
 };
 
 /**
