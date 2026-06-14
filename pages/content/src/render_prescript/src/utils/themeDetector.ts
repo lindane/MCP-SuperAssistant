@@ -470,6 +470,152 @@ function detectWebsiteSpecificTheme(): ThemeMode | null {
 }
 
 /**
+ * Real-time theme detection that always reads from live DOM and computed styles.
+ * Never uses the cached value — suitable for theme-change comparison.
+ * @returns The currently detected theme mode based on live DOM state
+ */
+function detectThemeRealtime(): ThemeMode {
+  const bodyEl = document.body;
+  const htmlEl = document.documentElement;
+
+  if (!bodyEl || !htmlEl) {
+    return 'system';
+  }
+
+  // Strategy 1: Website-specific patterns (highest priority, always live)
+  const websiteTheme = detectWebsiteSpecificTheme();
+  if (websiteTheme) {
+    return websiteTheme;
+  }
+
+  // Strategy 2: Data attributes (read fresh from DOM every call)
+  const dataThemeAttrs = [
+    bodyEl.getAttribute('data-theme'),
+    htmlEl.getAttribute('data-theme'),
+    bodyEl.getAttribute('data-color-mode'),
+    htmlEl.getAttribute('data-color-mode'),
+    bodyEl.getAttribute('data-color-scheme'),
+    htmlEl.getAttribute('data-color-scheme'),
+    bodyEl.getAttribute('data-bs-theme'),
+    htmlEl.getAttribute('data-bs-theme'),
+  ];
+
+  for (const attr of dataThemeAttrs) {
+    if (attr) {
+      const val = attr.toLowerCase();
+      if (val.includes('dark')) return 'dark';
+      if (val.includes('light')) return 'light';
+    }
+  }
+
+  // Strategy 3: Class names (read fresh from DOM every call)
+  const allClasses = `${bodyEl.className || ''} ${htmlEl.className || ''}`.toLowerCase();
+
+  const darkClassPatterns = [
+    'dark-theme', 'theme-dark', 'dark-mode', 'dark', 'night-mode', 'nightmode',
+    'black-theme', 'theme-black', 'noir', 'midnight', 'shadow', 'carbon',
+    'slate', 'charcoal', 'obsidian', 'dim', 'dusky', 'darker', 'darkened',
+    'invert', 'inverted', 'contrast-dark', 'scheme-dark', 'color-scheme-dark',
+    'theme-dark-mode', 'darktheme', 'dark_theme', 'dark_mode', 'mode-dark', 'is-dark',
+  ];
+
+  const lightClassPatterns = [
+    'light-theme', 'theme-light', 'light-mode', 'light', 'day-mode', 'daymode',
+    'white-theme', 'theme-white', 'bright', 'default-theme', 'normal', 'classic',
+    'standard', 'vanilla', 'clean', 'minimal', 'bright-mode', 'contrast-light',
+    'scheme-light', 'color-scheme-light', 'theme-light-mode', 'lighttheme',
+    'light_theme', 'light_mode', 'mode-light', 'is-light',
+  ];
+
+  const hasDarkClass = darkClassPatterns.some(p => new RegExp(`\\b${p}\\b`, 'i').test(allClasses));
+  const hasLightClass = lightClassPatterns.some(p => new RegExp(`\\b${p}\\b`, 'i').test(allClasses));
+
+  if (hasDarkClass && !hasLightClass) return 'dark';
+  if (hasLightClass && !hasDarkClass) return 'light';
+
+  // Strategy 4: Computed background colors (live from rendering engine)
+  const bgElements = [
+    bodyEl,
+    htmlEl,
+    ...Array.from(document.querySelectorAll('main, [role="main"], .main-content, #main, #content, .content')).slice(0, 3),
+    ...Array.from(document.querySelectorAll('.app, #app, .wrapper, .container, .page, .layout')).slice(0, 2),
+  ];
+
+  let darkBgCount = 0;
+  let lightBgCount = 0;
+
+  for (const el of bgElements) {
+    if (!el) continue;
+    try {
+      const bgColor = window.getComputedStyle(el).backgroundColor;
+      if (bgColor && bgColor !== 'rgba(0, 0, 0, 0)' && bgColor !== 'transparent') {
+        const brightness = getColorBrightness(bgColor);
+        if (brightness !== null) {
+          if (brightness < 120) darkBgCount++;
+          else if (brightness > 180) lightBgCount++;
+        }
+      }
+    } catch {
+      // Skip elements that can't be read
+    }
+  }
+
+  if (darkBgCount > lightBgCount) return 'dark';
+  if (lightBgCount > darkBgCount) return 'light';
+
+  // Strategy 5: CSS custom properties (live from computed styles)
+  const rootStyle = getComputedStyle(document.documentElement);
+  const cssVars = [
+    '--background-color', '--bg-color', '--background', '--bg',
+    '--color-bg', '--color-background', '--theme-bg', '--primary-bg',
+    '--surface', '--surface-color', '--base-color', '--canvas',
+  ];
+
+  for (const varName of cssVars) {
+    const val = rootStyle.getPropertyValue(varName).trim();
+    if (val) {
+      const brightness = getColorBrightness(val);
+      if (brightness !== null) {
+        if (brightness < 120) return 'dark';
+        if (brightness > 180) return 'light';
+      }
+    }
+  }
+
+  // Strategy 6: Text color contrast (light text → dark bg, dark text → light bg)
+  const textEls = [
+    document.querySelector('h1, h2, h3'),
+    document.querySelector('p'),
+    document.querySelector('a'),
+  ].filter(Boolean) as HTMLElement[];
+
+  let lightTextCount = 0;
+  let darkTextCount = 0;
+
+  for (const el of textEls) {
+    try {
+      const color = window.getComputedStyle(el).color;
+      const brightness = getColorBrightness(color);
+      if (brightness !== null) {
+        if (brightness > 180) lightTextCount++;
+        else if (brightness < 100) darkTextCount++;
+      }
+    } catch {
+      // Skip
+    }
+  }
+
+  if (lightTextCount > darkTextCount && lightTextCount >= 2) return 'dark';
+  if (darkTextCount > lightTextCount && darkTextCount >= 2) return 'light';
+
+  // Strategy 7: prefers-color-scheme media query
+  if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
+  if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light';
+
+  return 'system';
+}
+
+/**
  * Main theme detection function with multiple strategies
  * @returns The detected theme mode
  */
@@ -866,7 +1012,10 @@ export function detectTheme(): ThemeMode {
 }
 
 /**
- * Get the current theme state for change detection
+ * Get the current theme state for change detection.
+ * Always reads from live DOM and computed styles — never from cachedTheme —
+ * so that isDark reflects the actual rendered page even when the site
+ * switches themes without changing the attributes observed by MutationObserver.
  */
 function getCurrentThemeState() {
   const bodyEl = document.body;
@@ -878,7 +1027,7 @@ function getCurrentThemeState() {
     bodyDataTheme: bodyEl?.getAttribute('data-theme') || '',
     htmlDataTheme: htmlEl?.getAttribute('data-theme') || '',
     bodyBgColor: bodyEl ? window.getComputedStyle(bodyEl).backgroundColor : '',
-    isDark: detectTheme() === 'dark',
+    isDark: detectThemeRealtime() === 'dark',
   };
 }
 
