@@ -36,7 +36,23 @@ export class DefaultAdapter extends BaseAdapterPlugin {
     // Try to find any contenteditable element
     const editableElement = document.querySelector('[contenteditable="true"]') as HTMLElement;
     if (editableElement) {
-      editableElement.textContent = text;
+      // Insert text at the current cursor position (or append) to preserve
+      // existing rich-text / HTML content instead of replacing it.
+      const selection = window.getSelection();
+      const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+      if (range && editableElement.contains(range.commonAncestorContainer)) {
+        // Cursor is inside the editable element – insert at caret
+        range.deleteContents();
+        range.insertNode(document.createTextNode(text));
+        // Move the caret to the end of the newly inserted text
+        range.collapse(false);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      } else {
+        // No active caret inside the element – append text at the end
+        editableElement.appendChild(document.createTextNode(text));
+      }
       
       // Trigger input event
       editableElement.dispatchEvent(new Event('input', { bubbles: true }));
