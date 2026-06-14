@@ -373,10 +373,7 @@ export const startStalledStreamDetection = (): void => {
   addStalledStreamStyles();
 
   // Set up detection at the configured interval
-  // stalledStreamCheckTimer = setInterval(
-  //     checkStalledStreams,
-  //     CONFIG.stalledStreamCheckInterval
-  // );
+  stalledStreamCheckTimer = setInterval(checkStalledStreams, CONFIG.stalledStreamCheckInterval);
 
   // Detect pre-existing incomplete blocks on startup
   detectPreExistingIncompleteBlocks();
