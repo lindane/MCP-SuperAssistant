@@ -872,13 +872,17 @@ function getCurrentThemeState() {
   const bodyEl = document.body;
   const htmlEl = document.documentElement;
 
+  // Clear cache so detectTheme() reads live DOM instead of returning stale value
+  cachedTheme = null;
+  const freshIsDark = detectTheme() === 'dark';
+
   return {
     bodyClasses: bodyEl?.className || '',
     htmlClasses: htmlEl?.className || '',
     bodyDataTheme: bodyEl?.getAttribute('data-theme') || '',
     htmlDataTheme: htmlEl?.getAttribute('data-theme') || '',
     bodyBgColor: bodyEl ? window.getComputedStyle(bodyEl).backgroundColor : '',
-    isDark: detectTheme() === 'dark',
+    isDark: freshIsDark,
   };
 }
 
