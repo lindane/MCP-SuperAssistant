@@ -128,7 +128,7 @@ export const extractParameters = (content: string, blockId: string | null = null
         }
       }
       // Check for closing parameter tag
-      else if (i + 12 < content.length && content.substring(i, i + 12) === '</parameter>') {
+      else if (i + 12 <= content.length && content.substring(i, i + 12) === '</parameter>') {
         nestLevel--;
         if (nestLevel === 0) {
           endPos = i;
