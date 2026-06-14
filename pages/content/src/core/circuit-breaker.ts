@@ -137,14 +137,16 @@ class CircuitBreaker {
   }
 
   private onFailure(error: Error, operationName: string): void {
-    this.failureCount++;
-    this.lastFailureTime = Date.now();
+    const now = Date.now();
 
-    // Clean up old failures outside the monitoring window
-    const cutoffTime = Date.now() - this.config.monitoringWindow;
-    if (this.lastFailureTime < cutoffTime) {
-      this.failureCount = 1; // Reset count but keep this failure
+    // Decay/reset failure count when the previous failure is outside the monitoring window
+    const cutoffTime = now - this.config.monitoringWindow;
+    if (this.lastFailureTime > 0 && this.lastFailureTime < cutoffTime) {
+      this.failureCount = 0; // Old failures are outside the window — reset
     }
+
+    this.failureCount++;
+    this.lastFailureTime = now;
 
     if (this.failureCount >= this.config.failureThreshold) {
       this.state = 'open';
